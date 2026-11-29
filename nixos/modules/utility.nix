@@ -14,8 +14,8 @@
 
     # Documents and research
     zotero
-    pdf4qt
     libreoffice
+    stirling-pdf-free
 
     # File management
     thunar
