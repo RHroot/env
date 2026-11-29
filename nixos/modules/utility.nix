@@ -15,7 +15,7 @@
     # Documents and research
     zotero
     libreoffice
-    stirling-pdf-free
+    stirling-pdf
 
     # File management
     thunar
