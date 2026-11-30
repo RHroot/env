@@ -15,7 +15,7 @@
     # Documents and research
     zotero
     libreoffice
-    stirling-pdf
+    stirling-pdf-desktop
 
     # File management
     thunar
@@ -166,6 +166,6 @@
     # File manager
     "inode/directory" = [ "thunar.desktop" ];
     # PDF viewer
-    "application/pdf" = [ "io.github.JakubMelka.Pdf4qt.Pdf4QtViewer.desktop" ];
+    "application/pdf" = [ "Stirling PDF.desktop" ];
   };
 }
