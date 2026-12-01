@@ -39,7 +39,6 @@ in
     };
   };
   environment.systemPackages = with pkgs; [
-    adwaita-qt
     bibata-cursors
     papirus-icon-theme
   ];
@@ -49,9 +48,9 @@ in
       gtk-theme-name=${themeName}
       gtk-icon-theme-name=${iconTheme}
       gtk-font-name=${sansseriffont} 12
+      gtk-application-prefer-dark-theme=1
       gtk-cursor-theme-name=${cursorTheme}
       gtk-cursor-theme-size=${toString cursorSize}
-      gtk-application-prefer-dark-theme=1
     '';
 
     "xdg/gtk-4.0/settings.ini".text = ''
@@ -59,9 +58,9 @@ in
       gtk-theme-name=${themeName}
       gtk-icon-theme-name=${iconTheme}
       gtk-font-name=${sansseriffont} 12
+      gtk-application-prefer-dark-theme=1
       gtk-cursor-theme-name=${cursorTheme}
       gtk-cursor-theme-size=${toString cursorSize}
-      gtk-application-prefer-dark-theme=1
     '';
   };
   environment.sessionVariables = {
@@ -71,8 +70,6 @@ in
   };
   qt = {
     enable = true;
-    platformTheme = "gnome";
-    style = "adwaita-dark";
   };
   environment.pathsToLink = [
     "/libexec"

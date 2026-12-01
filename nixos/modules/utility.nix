@@ -9,10 +9,13 @@
     # Media
     mpv
     gimp
+    loupe
     audacity
+    playerctl
     obs-studio
 
     # Documents and research
+    papers
     zotero
     libreoffice
     stirling-pdf-desktop
@@ -30,7 +33,7 @@
 
     # Utilities
     libnotify
-    qbittorrent
+    fragments
     ffmpegthumbnailer
     lxqt.lxqt-policykit
 
@@ -155,17 +158,57 @@
   # };
 
   xdg.mime.defaultApplications = {
-    # # Text
-    "text/html" = [ "chromium-browser.desktop" ];
-    # Web
-    "x-scheme-handler/http" = [ "chromium-browser.desktop" ];
-    "x-scheme-handler/https" = [ "chromium-browser.desktop" ];
-    # Video
-    "video/mp4" = [ "mpv.desktop" ];
-    "video/x-matroska" = [ "mpv.desktop" ];
     # File manager
     "inode/directory" = [ "thunar.desktop" ];
-    # PDF viewer
-    "application/pdf" = [ "Stirling PDF.desktop" ];
+
+    # PDF
+    "application/pdf" = [ "org.gnome.Papers.desktop" ];
+
+    # Text and web
+    "text/html" = [ "chromium-browser.desktop" ];
+    "x-scheme-handler/http" = [ "chromium-browser.desktop" ];
+    "x-scheme-handler/https" = [ "chromium-browser.desktop" ];
+
+    # Video
+    "video/mp4" = [ "mpv.desktop" ];
+    "video/ogg" = [ "mpv.desktop" ];
+    "video/mpeg" = [ "mpv.desktop" ];
+    "video/webm" = [ "mpv.desktop" ];
+    "video/3gpp" = [ "mpv.desktop" ];
+    "video/x-flv" = [ "mpv.desktop" ];
+    "video/x-ms-wmv" = [ "mpv.desktop" ];
+    "video/quicktime" = [ "mpv.desktop" ];
+    "video/x-msvideo" = [ "mpv.desktop" ];
+    "video/x-matroska" = [ "mpv.desktop" ];
+
+    # Common raster images
+    "image/png" = [ "org.gnome.Loupe.desktop" ];
+    "image/gif" = [ "org.gnome.Loupe.desktop" ];
+    "image/bmp" = [ "org.gnome.Loupe.desktop" ];
+    "image/jxl" = [ "org.gnome.Loupe.desktop" ];
+    "image/jpeg" = [ "org.gnome.Loupe.desktop" ];
+    "image/webp" = [ "org.gnome.Loupe.desktop" ];
+    "image/avif" = [ "org.gnome.Loupe.desktop" ];
+    "image/heic" = [ "org.gnome.Loupe.desktop" ];
+    "image/heif" = [ "org.gnome.Loupe.desktop" ];
+    "image/tiff" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-tga" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-eps" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-icon" = [ "org.gnome.Loupe.desktop" ];
+    "image/svg+xml" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-ms-bmp" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-xbitmap" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-xpixmap" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-sony-arw" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-adobe-dng" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-canon-cr2" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-nikon-nef" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-portable-pixmap" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-portable-bitmap" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-portable-anymap" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-portable-graymap" = [ "org.gnome.Loupe.desktop" ];
+    "image/vnd.microsoft.icon" = [ "org.gnome.Loupe.desktop" ];
+    "image/vnd.adobe.photoshop" = [ "org.gnome.Loupe.desktop" ];
+    "image/x-portable-arbitrarymap" = [ "org.gnome.Loupe.desktop" ];
   };
 }

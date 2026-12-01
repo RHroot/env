@@ -441,9 +441,6 @@ environment {
     CLUTTER_BACKEND "wayland"
     QT_QPA_PLATFORM "wayland;xcb"
 
-    // Qt Theming (Dark Mode & GTK Integration)
-    QT_STYLE_OVERRIDE "adwaita-dark"
-
     // Java
     _JAVA_AWT_WM_NONREPARENTING "1"
 
