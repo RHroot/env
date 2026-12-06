@@ -15,7 +15,7 @@
     wantedBy = [ "default.target" ];
     serviceConfig = {
       Type = "forking";
-      ExecStart = "${pkgs.batsignal}/bin/batsignal -w 30 -c 20 -d 10 -D 5 -b 'systemctl suspend'";
+      ExecStart = "${pkgs.batsignal}/bin/batsignal -w 30 -c 20 -d 10 -D 'systemctl suspend' -b";
       Restart = "on-failure";
     };
   };
