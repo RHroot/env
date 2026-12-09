@@ -28,11 +28,12 @@ set +e
 sudo nixos-rebuild switch --impure --flake "$FLAKE" 2>&1 | tee "$LOG_FILE" | awk '
   /building the system configuration/ { print "\n\033[1;33m󰐍  Building system\033[0m"; next }
   /activating the configuration/ { print "\n\033[1;34m󰑓  Activating configuration\033[0m"; next }
-  /restarting|starting|stopping/ { print "  \033[1;36m→ " $0 "\033[0m"; next }
-  /copying path|substituting/ { next }
+  /restarting|restarted|started|starting|stopping/ { print "  \033[1;36m→ " $0 "\033[0m"; next }
   /downloading/ { print "  \033[2m" $0 "\033[0m"; next }
   /warning/ { print "\033[1;33m⚠ " $0 "\033[0m"; next }
   /error:/ { print "\033[1;31m✖ " $0 "\033[0m"; next }
+  /Done./ { print "\033[1;33m→ " $0 "\033[0m"; next }
+  /copying path|substituting/ { next }
   { print } # Print everything else
 '
 REBUILD_STATUS=${PIPESTATUS[0]}

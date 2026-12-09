@@ -44,6 +44,8 @@
       # Caching
       cache = true;
       cache_size = 4096;
+
+      lb_strategy = "wp2";
     };
   };
 
