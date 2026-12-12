@@ -27,7 +27,7 @@
     settings = {
       CPU_MIN_PERF_ON_AC = 20; # 20% of max cpu
       CPU_MIN_PERF_ON_BAT = 20; # 20% of max cpu
-      CPU_MAX_PERF_ON_AC = 100; # CPU Max
+      CPU_MAX_PERF_ON_AC = 90; # CPU 90%
       CPU_MAX_PERF_ON_BAT = 70; # 70% of max cpu
 
       CPU_HWP_DYN_BOOST_ON_AC = 1;
