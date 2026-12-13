@@ -16,7 +16,6 @@
 
     # Documents and research
     papers
-    zotero
     libreoffice
     stirling-pdf-desktop
 
@@ -28,7 +27,6 @@
     telegram-desktop
 
     # Productivity and learning
-    anki-bin
     joplin-desktop
 
     # Utilities
@@ -50,6 +48,7 @@
   ];
 
   services.tumbler.enable = true;
+  virtualisation.waydroid.enable = true;
 
   programs.appimage = {
     enable = true;
