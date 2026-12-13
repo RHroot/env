@@ -10,9 +10,7 @@
     mpv
     gimp
     loupe
-    audacity
     playerctl
-    obs-studio
 
     # Documents and research
     papers
