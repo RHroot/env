@@ -13,6 +13,7 @@
 
     # === Python Development ===
     uv # Extremely fast Python package and environment manager
+    python3
 
     # === Markdown ===
     marksman # Markdown lsp server
