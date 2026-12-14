@@ -1,50 +1,314 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+
+# ─────────────────────────────────────────────
+# Configuration
+# ─────────────────────────────────────────────
 
 FLAKE=".#rhroot"
-LOG_FILE="$HOME/.cache/nixos-switch.log"
-mkdir -p "$HOME/.cache"
-cd ~/env/nixos/ || exit 1
+HOST="rhroot"
+FLAKE_DIR="$HOME/env/nixos"
+LOG_DIR="$HOME/.cache"
+LOG_FILE="$LOG_DIR/nixos-switch.log"
 
+START_TIME=$SECONDS
+START_DATE=$(date '+%Y-%m-%d %H:%M:%S')
+
+# ─────────────────────────────────────────────
 # Colors
-RED="\033[1;31m"
-GREEN="\033[1;32m"
-YELLOW="\033[1;33m"
-CYAN="\033[1;36m"
-BLUE="\033[1;34m"
-DIM="\033[2m"
-BOLD="\033[1m"
-RESET="\033[0m"
+# ─────────────────────────────────────────────
 
-printf "\n%b\n" "${BOLD}${BLUE}NixOS Rebuild${RESET}"
-printf "%b\n" "${DIM}──────────────────────────────${RESET}"
-printf "%b\n" "${DIM}flake  ${RESET}${FLAKE}"
-printf "%b\n\n" "${DIM}log    ${RESET}${LOG_FILE}"
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]]; then
+  USE_COLOR=1
 
-printf "%b\n" "${YELLOW}󰐍 Rebuilding system${RESET}"
+  RED='\033[1;31m'
+  GREEN='\033[1;32m'
+  YELLOW='\033[1;33m'
+  CYAN='\033[1;36m'
+  BLUE='\033[1;34m'
+  MAGENTA='\033[1;35m'
+  DIM='\033[2m'
+  BOLD='\033[1m'
+  RESET='\033[0m'
+else
+  USE_COLOR=0
 
-# Temporarily disable 'exit on error' so we can catch rebuild failures
+  RED='' GREEN='' YELLOW='' CYAN=''
+  BLUE='' MAGENTA='' DIM='' BOLD='' RESET=''
+fi
+
+export USE_COLOR
+
+# ─────────────────────────────────────────────
+# Output helpers
+# ─────────────────────────────────────────────
+
+header() {
+  printf '\n%b\n' "${BOLD}${BLUE}NixOS Rebuild${RESET}"
+  printf '%b\n' "${DIM}────────────────────────────────────────${RESET}"
+  printf '%b\n' "${CYAN}Host      ${RESET}${HOST}"
+  printf '%b\n' "${CYAN}Flake     ${RESET}${FLAKE}"
+  printf '%b\n' "${CYAN}Started   ${RESET}${START_DATE}"
+  printf '%b\n' "${CYAN}Log       ${RESET}${LOG_FILE}"
+  printf '%b\n\n' "${DIM}────────────────────────────────────────${RESET}"
+}
+
+fatal() {
+  printf '\n%b\n' "${RED}✖ $*${RESET}" >&2
+  exit 1
+}
+
+# ─────────────────────────────────────────────
+# Rebuild output filter
+# ─────────────────────────────────────────────
+
+filter_output() {
+  awk '
+    BEGIN {
+        warnings = 0
+        errors = 0
+
+        color = (ENVIRON["USE_COLOR"] == "1")
+        if (color) {
+            red     = "\033[1;31m"
+            green   = "\033[1;32m"
+            yellow  = "\033[1;33m"
+            cyan    = "\033[1;36m"
+            magenta = "\033[1;35m"
+            dim     = "\033[2m"
+            reset   = "\033[0m"
+        } else {
+            red = green = yellow = cyan = magenta = dim = reset = ""
+        }
+    }
+
+    {
+        line = $0
+        lower = tolower(line)
+    }
+
+    # Build plan
+    lower ~ /these [0-9]+ derivations? will be built/ {
+        if (!build_plan_shown) {
+            print "\n" magenta "▸ Build plan" reset
+            build_plan_shown = 1
+        }
+        print "  " line
+        next
+    }
+
+    lower ~ /these [0-9]+ paths will be fetched/ {
+        print "  " line
+        next
+    }
+
+    # Hide individual store paths
+    /^[[:space:]]*\/nix\/store\// {
+        next
+    }
+
+    # Hide individual build and download messages
+    lower ~ /building .*\.drv/ {
+        next
+    }
+
+    lower ~ /copying path|substituting/ {
+        next
+    }
+
+    # Main build stage
+    lower ~ /building the system configuration/ {
+        if (!building_shown) {
+            print "\n" yellow "󰐍 Building system configuration" reset
+            building_shown = 1
+        }
+        next
+    }
+
+    # Activation stage
+    lower ~ /activating the configuration/ {
+        if (!activation_shown) {
+            print "\n" cyan "󰑓 Activating configuration" reset
+            activation_shown = 1
+        }
+        next
+    }
+
+    # Combine systemd-run start messages
+    lower ~ /starting \[systemd-run\]|started \[systemd-run\]/ {
+        if (!systemd_shown) {
+            print cyan "→ Starting system activation" reset
+            systemd_shown = 1
+        }
+        next
+    }
+
+    # Avoid duplicate stage messages
+    lower ~ /checking switch inhibitors/ {
+        if (!inhibitors_shown) {
+            print cyan "→ Checking switch inhibitors" reset
+            inhibitors_shown = 1
+        }
+        next
+    }
+
+    lower ~ /updating grub/ {
+        if (!grub_shown) {
+            print cyan "→ Updating GRUB" reset
+            grub_shown = 1
+        }
+        next
+    }
+
+    lower ~ /switching to system configuration/ {
+        if (!switch_shown) {
+            print cyan "→ Switching system configuration" reset
+            switch_shown = 1
+        }
+        next
+    }
+
+    # Service changes
+    lower ~ /stopping the following units|starting the following units|restarting the following units|reloading the following units|new units were started/ {
+        print cyan "→ " line reset
+        next
+    }
+
+    # Warnings: display identical warnings only once
+    lower ~ /warning:/ {
+        if (!seen_warning[lower]++) {
+            warnings++
+            print yellow "⚠ " line reset
+        }
+        next
+    }
+
+    # Errors and failures
+    lower ~ /error:/ || lower ~ /(^|[[:space:]])failed([:[:space:]]|$)/ {
+        errors++
+        print red "✖ " line reset
+        next
+    }
+
+    # Keep only the final completion message
+    lower ~ /^done\./ {
+        print green "✔ " line reset
+        next
+    }
+
+    # Suppress duplicate completion message
+    lower ~ /finished switching to system configuration/ {
+        next
+    }
+
+    # Resource usage
+    lower ~ /consumed .* cpu time/ {
+        print dim line reset
+        next
+    }
+
+    # Preserve anything not explicitly filtered
+    {
+        print
+    }
+
+    END {
+        print ""
+        print magenta "▸ Build summary" reset
+        printf "  Warnings: %d\n", warnings
+        printf "  Errors:   %d\n", errors
+    }
+    '
+}
+
+# ─────────────────────────────────────────────
+# Preflight checks
+# ─────────────────────────────────────────────
+
+[[ -d "$FLAKE_DIR" ]] || fatal "Flake directory not found: $FLAKE_DIR"
+
+command -v nixos-rebuild >/dev/null || fatal "nixos-rebuild not found"
+command -v sudo >/dev/null || fatal "sudo not found"
+command -v awk >/dev/null || fatal "awk not found"
+command -v tee >/dev/null || fatal "tee not found"
+
+mkdir -p "$LOG_DIR"
+umask 077
+
+cd "$FLAKE_DIR"
+
+# ─────────────────────────────────────────────
+# Start
+# ─────────────────────────────────────────────
+
+header
+
+printf '%b\n\n' "${YELLOW}󰐍 Starting system rebuild...${RESET}"
+
+# ─────────────────────────────────────────────
+# Execute rebuild
+# ─────────────────────────────────────────────
+
 set +e
-sudo nixos-rebuild switch --impure --flake "$FLAKE" 2>&1 | tee "$LOG_FILE" | awk '
-  /building the system configuration/ { print "\n\033[1;33m󰐍  Building system\033[0m"; next }
-  /activating the configuration/ { print "\n\033[1;34m󰑓  Activating configuration\033[0m"; next }
-  /restarting|restarted|started|starting|stopping/ { print "  \033[1;36m→ " $0 "\033[0m"; next }
-  /downloading/ { print "  \033[2m" $0 "\033[0m"; next }
-  /warning/ { print "\033[1;33m⚠ " $0 "\033[0m"; next }
-  /error:/ { print "\033[1;31m✖ " $0 "\033[0m"; next }
-  /Done./ { print "\033[1;33m→ " $0 "\033[0m"; next }
-  /copying path|substituting/ { next }
-  { print } # Print everything else
-'
-REBUILD_STATUS=${PIPESTATUS[0]}
+
+sudo nixos-rebuild switch \
+  --impure \
+  --flake "$FLAKE" \
+  2>&1 | tee "$LOG_FILE" | filter_output
+
+PIPE_STATUS=("${PIPESTATUS[@]}")
+
 set -e
 
-if [ "$REBUILD_STATUS" -eq 0 ]; then
-  printf "\n%b\n" "${DIM}──────────────────────────────${RESET}"
-  printf "%b\n" "${GREEN}✔ Rebuild completed${RESET}"
+REBUILD_STATUS=${PIPE_STATUS[0]}
+TEE_STATUS=${PIPE_STATUS[1]}
+FILTER_STATUS=${PIPE_STATUS[2]}
+
+ELAPSED=$((SECONDS - START_TIME))
+FINISH_DATE=$(date '+%Y-%m-%d %H:%M:%S')
+FINISH_TIME=$(date '+%H:%M:%S')
+
+# ─────────────────────────────────────────────
+# Result
+# ─────────────────────────────────────────────
+
+printf '\n%b\n' "${DIM}────────────────────────────────────────${RESET}"
+
+if ((REBUILD_STATUS == 0 && TEE_STATUS == 0 && FILTER_STATUS == 0)); then
+
+  GENERATION=$(readlink -f /nix/var/nix/profiles/system)
+
+  printf '%b\n\n' "${GREEN}✔ Rebuild completed successfully${RESET}"
+
+  printf '%b\n' "${CYAN}Host       ${RESET}${HOST}"
+  printf '%b\n' "${CYAN}Generation ${RESET}${GENERATION}"
+  printf '%b\n' "${CYAN}Started    ${RESET}${START_DATE}"
+  printf '%b\n' "${CYAN}Finished   ${RESET}${FINISH_DATE}"
+  printf '%b\n' "${CYAN}Duration   ${RESET}${ELAPSED} seconds"
+  printf '%b\n' "${CYAN}Log        ${RESET}${LOG_FILE}"
+
 else
-  printf "\n%b\n" "${DIM}──────────────────────────────${RESET}"
-  printf "%b\n\n" "${RED}✖ Rebuild failed${RESET}"
-  grep -iE "error:|failed" "$LOG_FILE" | tail -n 20 || true
+
+  printf '%b\n\n' "${RED}✖ Rebuild failed${RESET}"
+
+  printf '%b\n' "${CYAN}Rebuild exit code: ${RESET}${REBUILD_STATUS}"
+  printf '%b\n' "${CYAN}Duration:          ${RESET}${ELAPSED} seconds"
+
+  if ((TEE_STATUS != 0)); then
+    printf '%b\n' "${RED}Log writing failed (tee: ${TEE_STATUS})${RESET}"
+  fi
+
+  if ((FILTER_STATUS != 0)); then
+    printf '%b\n' "${RED}Output filtering failed (awk: ${FILTER_STATUS})${RESET}"
+  fi
+
+  printf '\n%b\n' "${YELLOW}Relevant errors from log:${RESET}"
+
+  grep -iE 'error:|failed' "$LOG_FILE" | tail -n 20 || true
+
+  printf '\n%b\n' "${DIM}Full log: ${LOG_FILE}${RESET}"
+
   exit 1
 fi
+
+printf '\n%b\n' "${DIM}────────────────────────────────────────${RESET}"
