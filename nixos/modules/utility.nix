@@ -46,7 +46,6 @@
   ];
 
   services.tumbler.enable = true;
-  virtualisation.waydroid.enable = true;
 
   programs.appimage = {
     enable = true;
