@@ -1,0 +1,117 @@
+#!/bin/sh
+set -eu
+
+# ─────────────────────────────────────────────
+# Configuration
+# ─────────────────────────────────────────────
+
+PRIVILEGE="sudo"
+
+# ─────────────────────────────────────────────
+# Colors
+# ─────────────────────────────────────────────
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != "dumb" ]; then
+  RED='\033[1;31m'
+  GREEN='\033[1;32m'
+  YELLOW='\033[1;33m'
+  CYAN='\033[1;36m'
+  BLUE='\033[1;34m'
+  DIM='\033[2m'
+  RESET='\033[0m'
+else
+  RED=''
+  GREEN=''
+  YELLOW=''
+  CYAN=''
+  BLUE=''
+  DIM=''
+  RESET=''
+fi
+
+# ─────────────────────────────────────────────
+# Helpers
+# ─────────────────────────────────────────────
+
+header() {
+  printf '\n%b\n' "${BOLD:-}${BLUE}NixOS Deep Cleanup${RESET}"
+  printf '%b\n\n' "${DIM}────────────────────────────────────────${RESET}"
+}
+
+step() {
+  printf '\n%b\n' "${YELLOW}$*${RESET}"
+}
+
+success() {
+  printf '%b\n' "${GREEN}✔ $*${RESET}"
+}
+
+fatal() {
+  printf '\n%b\n' "${RED}✖ $*${RESET}" >&2
+  exit 1
+}
+
+# ─────────────────────────────────────────────
+# Preflight checks
+# ─────────────────────────────────────────────
+
+command -v nix-collect-garbage >/dev/null 2>&1 \
+  || fatal "nix-collect-garbage not found"
+
+command -v nix-store >/dev/null 2>&1 \
+  || fatal "nix-store not found"
+
+command -v "$PRIVILEGE" >/dev/null 2>&1 \
+  || fatal "$PRIVILEGE not found"
+
+command -v du >/dev/null 2>&1 \
+  || fatal "du not found"
+
+# ─────────────────────────────────────────────
+# Cleanup
+# ─────────────────────────────────────────────
+
+header
+
+printf '%b\n' "${CYAN}Starting NixOS cleanup...${RESET}"
+
+# Step 1: Garbage collection
+
+step "🧹 Step 1: Removing old generations and collecting garbage"
+
+"$PRIVILEGE" nix-collect-garbage -d
+
+success "Garbage collection completed"
+
+# Step 2: User cache
+
+step "📦 Step 2: Preserving user Nix cache"
+
+printf '%b\n' "${DIM}Keeping ~/.cache/nix to preserve fetcher and evaluation caches.${RESET}"
+
+# Step 3: Store optimization
+
+step "💎 Step 3: Optimizing Nix store"
+
+"$PRIVILEGE" nix-store --optimise
+
+success "Nix store optimization completed"
+
+# Step 4: Final size
+
+step "📊 Step 4: Calculating Nix store size"
+
+STORE_SIZE=$(du -sh /nix/store 2>/dev/null | cut -f1) \
+  || fatal "Unable to calculate Nix store size"
+
+# ─────────────────────────────────────────────
+# Summary
+# ─────────────────────────────────────────────
+
+printf '\n%b\n' "${DIM}────────────────────────────────────────${RESET}"
+
+success "NixOS cleanup completed successfully"
+
+printf '%b\n' "${CYAN}Nix store size: ${RESET}${STORE_SIZE}"
+
+printf '\n%b\n' "${DIM}────────────────────────────────────────${RESET}"

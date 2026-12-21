@@ -42,6 +42,7 @@
         "--disable-features=MediaRouter"
         "--enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiVideoDecodeLinuxGL"
       ];
+      enableWideVine = true;
     })
   ];
 

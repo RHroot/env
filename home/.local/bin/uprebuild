@@ -371,8 +371,8 @@ command -v git >/dev/null || fatal "git not found"
 command -v awk >/dev/null || fatal "awk not found"
 command -v tee >/dev/null || fatal "tee not found"
 
-mkdir -p "$LOG_DIR"
 umask 077
+mkdir -p "$LOG_DIR"
 
 cd "$FLAKE_DIR"
 
