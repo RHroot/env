@@ -11,10 +11,6 @@
     # === Rust Development ===
     rustup # Rust toolchain installer
 
-    # === Python Development ===
-    uv # Extremely fast Python package and environment manager
-    python3
-
     # === Markdown ===
     marksman # Markdown lsp server
     mdformat # Markdown formatter
@@ -27,6 +23,12 @@
     lua # Lua programming language interpreter
     stylua # Lua code formatter
     lua-language-server # Lua language server
+
+    # === Python Development ===
+    uv # Extremely fast Python package and environment manager
+    ruff # A Formatter for Python
+    python3 # Python Language
+    basedpyright # Python lsp server
 
     # === Utility tools ===
     tmux # Terminal multiplexer
