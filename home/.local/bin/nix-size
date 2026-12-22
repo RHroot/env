@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PROFILE="/run/current-system/sw"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# ── Theme ──────────────────────────────────────────────────
+
+if [[ -t 1 ]]; then
+  C_RESET=$'\033[0m'
+  C_CYAN=$'\033[1;36m'
+  C_GREEN=$'\033[1;32m'
+  C_YELLOW=$'\033[1;33m'
+  C_DIM=$'\033[2m'
+  C_RED=$'\033[1;31m'
+else
+  C_RESET=""
+  C_CYAN=""
+  C_GREEN=""
+  C_YELLOW=""
+  C_DIM=""
+  C_RED=""
+fi
+
+# ── Helpers ───────────────────────────────────────────────
+
+package_name() {
+  local base
+  base="$(basename "$1")"
+  printf '%s\n' "${base#*-}"
+}
+
+format_bytes() {
+  numfmt --to=iec --suffix=B "$1"
+}
+
+closure_size() {
+  local result
+  result="$(nix path-info --closure-size --human-readable "$1" 2>/dev/null)" || {
+    printf 'Unavailable'
+    return
+  }
+
+  awk 'NF >= 2 { value=$(NF-1) " " $NF } END {
+        if (value != "") print value
+        else print "Unavailable"
+    }' <<<"$result"
+}
+
+progress() {
+  local label="$1"
+  local output="$2"
+  shift 2
+
+  local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+  local i=0
+  local pid
+  local status=0
+
+  "$@" >"$output" 2>&1 &
+  pid=$!
+
+  if [[ -t 1 ]]; then
+    while kill -0 "$pid" 2>/dev/null; do
+      printf '\r %s%s%s %s' \
+        "$C_CYAN" "${frames[i]}" "$C_RESET" "$label"
+      i=$(((i + 1) % ${#frames[@]}))
+      sleep 0.12
+    done
+  else
+    printf '  %s\n' "$label"
+  fi
+
+  if wait "$pid"; then
+    printf '\r %s✓%s %-45s\n' "$C_GREEN" "$C_RESET" "$label"
+  else
+    status=$?
+    printf '\r %s✗%s %s\n' "$C_RED" "$C_RESET" "$label"
+    tail -n 5 "$output" >&2
+    return "$status"
+  fi
+}
+
+header() {
+  printf '\n%s Nix Package Inspector%s\n' "$C_CYAN" "$C_RESET"
+  printf '%s ─────────────────────────────────────────%s\n' "$C_DIM" "$C_RESET"
+}
+
+# ── Package preview ────────────────────────────────────────
+
+preview_package() {
+  local path="$1"
+  local name size closure refs count
+
+  name="$(package_name "$path")"
+  size="$(nix-store -q --size "$path" 2>/dev/null || echo 0)"
+  closure="$(closure_size "$path")"
+  refs="$(nix-store -q --references "$path" 2>/dev/null || true)"
+  count="$(grep -c . <<<"$refs" || true)"
+
+  printf '%s%s%s\n' "$C_CYAN" "$name" "$C_RESET"
+  printf '%s──────────────────────────────%s\n' "$C_DIM" "$C_RESET"
+  printf ' Package size    %s\n' "$(format_bytes "$size")"
+  printf ' Closure size    %s\n' "$closure"
+  printf ' Dependencies    %s\n' "$count"
+}
+
+# ── Detailed package view ──────────────────────────────────
+
+show_package() {
+  local path="$1"
+  local name size closure refs count
+
+  name="$(package_name "$path")"
+
+  size="$(nix-store -q --size "$path" 2>/dev/null || echo 0)"
+  closure="$(closure_size "$path")"
+  refs="$(nix-store -q --references "$path" 2>/dev/null || true)"
+  count="$(grep -c . <<<"$refs" || true)"
+
+  clear
+  header
+
+  printf ' Package          %s\n' "$name"
+  printf ' Store path       %s\n' "$path"
+
+  printf '\n'
+  printf '%s PACKAGE SIZE %s\n' "$C_DIM" "$C_RESET"
+  printf ' Own size         %s\n' "$(format_bytes "$size")"
+  printf ' Closure size     %s\n' "$closure"
+
+  printf '\n'
+  printf '%s DEPENDENCIES %s\n' "$C_DIM" "$C_RESET"
+  printf ' Direct count     %s\n' "$count"
+
+  if [[ -n "$refs" ]]; then
+    printf '\n'
+    printf '%s Direct dependencies:%s\n' "$C_DIM" "$C_RESET"
+
+    local shown=0
+    local limit=15
+
+    while IFS= read -r dep; do
+      [[ -n "$dep" ]] || continue
+
+      if ((shown >= limit)); then
+        break
+      fi
+
+      printf '  • %s\n' "$(package_name "$dep")"
+      ((shown += 1))
+    done <<<"$refs"
+
+    if ((count > limit)); then
+      printf '  %s... and %s more%s\n' \
+        "$C_DIM" "$((count - limit))" "$C_RESET"
+    fi
+  fi
+
+  printf '\n%s─────────────────────────────────────────%s\n' "$C_DIM" "$C_RESET"
+
+  read -rp " Open dependency tree with nix-tree? [y/N] " answer
+
+  if [[ "$answer" =~ ^[Yy]$ ]]; then
+    if command -v nix-tree >/dev/null 2>&1; then
+      nix-tree "$path"
+    else
+      printf '%s nix-tree is not installed.%s\n' "$C_YELLOW" "$C_RESET"
+    fi
+  fi
+}
+
+# ── Preview mode ───────────────────────────────────────────
+
+if [[ "${1:-}" == "--preview" ]]; then
+  preview_package "$2"
+  exit 0
+fi
+
+# ── Requirements ───────────────────────────────────────────
+
+for cmd in fzf nix-store nix numfmt sed sort; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    printf '%sMissing dependency: %s%s\n' "$C_RED" "$cmd" "$C_RESET" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d "$PROFILE" ]]; then
+  printf '%sSystem profile not found: %s%s\n' "$C_RED" "$PROFILE" "$C_RESET" >&2
+  exit 1
+fi
+
+# ── Search ─────────────────────────────────────────────────
+
+clear
+header
+
+read -rp " Search installed packages: " query
+
+if [[ -z "$query" ]]; then
+  printf ' No search term provided.\n'
+  exit 1
+fi
+
+escaped="$(printf '%s' "$query" | sed 's/[][\\.^$*+?{}()|]/\\&/g')"
+
+if ! progress "Scanning installed packages" "$TMP/paths" \
+  nix-store -q --references "$PROFILE"; then
+  exit 1
+fi
+
+mapfile -t paths < <(sort -u "$TMP/paths")
+
+matches=()
+
+for path in "${paths[@]}"; do
+  name="$(package_name "$path")"
+
+  if [[ "$name" =~ (^|[-_])${escaped}([-_]|$) ]]; then
+    matches+=("$(printf '%s\t%s' "$name" "$path")")
+  fi
+done
+
+if ((${#matches[@]} == 0)); then
+  printf '\n%s No installed packages match "%s".%s\n' \
+    "$C_YELLOW" "$query" "$C_RESET"
+  exit 0
+fi
+
+printf '\n%s Found %s matching packages.%s\n' \
+  "$C_GREEN" "${#matches[@]}" "$C_RESET"
+
+# ── Fuzzy selection ────────────────────────────────────────
+
+selected="$(
+  printf '%s\n' "${matches[@]}" \
+    | fzf \
+      --delimiter='\t' \
+      --with-nth=1 \
+      --nth=1 \
+      --exact \
+      --layout=reverse \
+      --border=rounded \
+      --height=90% \
+      --info=inline \
+      --prompt=' Package > ' \
+      --pointer='▶' \
+      --marker='✓' \
+      --header="Installed packages matching: $query" \
+      --preview="$0 --preview {2}" \
+      --preview-window=right:55%:wrap
+)" || exit 0
+
+path="$(printf '%s' "$selected" | cut -f2-)"
+
+show_package "$path"

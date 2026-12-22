@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+PROFILE="/run/current-system/sw"
+
+# Show details for a selected package.
+show_package() {
+  local path="$1"
+  local name
+
+  name="$(basename "$path" | cut -d- -f2-)"
+
+  clear
+  echo "=========================================="
+  echo " PACKAGE INFORMATION"
+  echo "=========================================="
+  echo
+  echo "Name:          $name"
+  echo "Store path:    $path"
+  echo
+
+  echo "PACKAGE SIZE"
+  nix-store -q --size "$path" | numfmt --to=iec --suffix=B
+  echo
+
+  echo "CLOSURE SIZE (including dependencies)"
+  nix path-info --closure-size --human-readable "$path"
+  echo
+
+  echo "DIRECT DEPENDENCIES"
+  nix-store -q --references "$path" \
+    | while IFS= read -r dep; do
+      basename "$dep" | cut -d- -f2-
+    done
+  echo
+
+  echo "=========================================="
+  echo
+  read -rp "Open dependency tree with nix-tree? [y/N] " answer
+
+  if [[ "$answer" =~ ^[Yy]$ ]]; then
+    nix-tree "$path"
+  fi
+}
+
+# Preview mode for fzf.
+if [[ "${1:-}" == "--preview" ]]; then
+  path="$2"
+
+  echo "PACKAGE: $(basename "$path" | cut -d- -f2-)"
+  echo
+  echo "STORE SIZE:"
+  nix-store -q --size "$path" | numfmt --to=iec --suffix=B
+  echo
+  echo "CLOSURE SIZE:"
+  nix path-info --closure-size --human-readable "$path"
+  echo
+  echo "DIRECT DEPENDENCIES:"
+  nix-store -q --references "$path" \
+    | while IFS= read -r dep; do
+      basename "$dep" | cut -d- -f2-
+    done
+  exit 0
+fi
+
+# Check required tools.
+for cmd in fzf nix-store nix numfmt sed; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Missing dependency: $cmd"
+    exit 1
+  fi
+done
+
+if [[ ! -d "$PROFILE" ]]; then
+  echo "System profile not found: $PROFILE"
+  exit 1
+fi
+
+echo "NixOS Package Inspector"
+echo "======================"
+echo
+
+read -rp "Package name: " query
+
+if [[ -z "$query" ]]; then
+  echo "No package name provided."
+  exit 1
+fi
+
+# Escape regex special characters.
+escaped="$(printf '%s' "$query" | sed 's/[][\\.^$*+?{}()|]/\\&/g')"
+
+# Collect direct system-profile references.
+mapfile -t paths < <(
+  nix-store -q --references "$PROFILE" \
+    | sort -u
+)
+
+# Match complete hyphen/underscore-separated package tokens.
+matches=()
+
+for path in "${paths[@]}"; do
+  name="$(basename "$path" | cut -d- -f2-)"
+
+  if [[ "$name" =~ (^|[-_])${escaped}([-_]|$) ]]; then
+    matches+=("$(printf '%s\t%s' "$name" "$path")")
+  fi
+done
+
+if [[ ${#matches[@]} -eq 0 ]]; then
+  echo "No matching installed packages found."
+  exit 1
+fi
+
+selected="$(
+  printf '%s\n' "${matches[@]}" \
+    | fzf \
+      --delimiter='\t' \
+      --with-nth=1 \
+      --nth=1 \
+      --exact \
+      --layout=reverse \
+      --border \
+      --height=90% \
+      --header="Installed packages matching: $query" \
+      --preview="$0 --preview {2}" \
+      --preview-window=right:60%:wrap
+)" || exit 0
+
+path="$(printf '%s' "$selected" | cut -f2-)"
+
+show_package "$path"
