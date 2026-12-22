@@ -6,26 +6,29 @@
 }:
 {
   environment.systemPackages = with pkgs; [
-    # Media
-    mpv
-    gimp
-    loupe
-    playerctl
+    # File management
+    thunar
+
+    # Nix specific
+    nix-tree
+
+    # Productivity and learning
+    joplin-desktop
+
+    # Communication
+    thunderbird-bin
+    telegram-desktop
 
     # Documents and research
     papers
     libreoffice
     stirling-pdf-desktop
 
-    # File management
-    thunar
-
-    # Communication
-    thunderbird-bin
-    telegram-desktop
-
-    # Productivity and learning
-    joplin-desktop
+    # Media
+    mpv
+    gimp
+    loupe
+    playerctl
 
     # Utilities
     libnotify

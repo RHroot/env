@@ -7,6 +7,7 @@
   environment.systemPackages = with pkgs; [
     # === Essential CLI Tools ===
     jq # JSON processor
+    fzf # Fuzzy Finder
     file # Determine file type
     curl # Data transfer tool for URLs
     wget # Non-interactive file downloader
