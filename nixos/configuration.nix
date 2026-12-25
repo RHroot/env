@@ -24,7 +24,7 @@
   swapDevices = [
     {
       device = "/swapfile";
-      size = 4096; # Size in MB(4Gb)
+      size = 16384; # Size in MB(16Gb)
     }
   ];
   boot.kernel.sysctl = {
