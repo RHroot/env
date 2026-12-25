@@ -1,6 +1,4 @@
 // === STARTUP ===
-spawn-sh-at-startup      "steam -silent"
-
 spawn-sh-at-startup      "until pgrep -x nm-applet >/dev/null; do nm-applet; sleep 0.5; done &"
 spawn-sh-at-startup      "until pgrep -x lxqt-policykit-agent >/dev/null; do lxqt-policykit-agent; sleep 0.5; done &"
 
@@ -22,6 +20,7 @@ swayidle -w \
 "#
 
 spawn-sh-at-startup      "qs -c niribar"
+spawn-sh-at-startup      "steam -silent"
 
 // === INPUTS ===
 input {
