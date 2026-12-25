@@ -24,9 +24,15 @@
   swapDevices = [
     {
       device = "/swapfile";
-      size = 16384; # Size in MB(16Gb)
+      size = 4096; # Size in MB(4Gb)
     }
   ];
+  zramSwap = {
+    enable = true;
+    priority = 100;
+    memoryPercent = 50;
+    algorithm = "zstd";
+  };
   boot.kernel.sysctl = {
     "vm.swappiness" = 60; # It tells the Linux kernel how aggressively to use your disk's swap space instead of physical RAM from 0 to 100
     "fs.inotify.max_user_watches" = 524288;
