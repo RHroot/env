@@ -9,6 +9,7 @@ abbr -a ..... "cd ../../../.."
 # Editors
 abbr -a v "vim"
 abbr -a n "nvim"
+abbr -a ns "nvim \$(fzf)"
 
 # Tmux
 abbr -a ta "tmux attach"
